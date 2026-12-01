@@ -232,8 +232,8 @@
 
           <div class="mt-form-success" data-contact-success role="status" aria-live="polite">
             <div class="mt-form-success__icon">${MT.icon('check')}</div>
-            <h4>Mensagem enviada</h4>
-            <p>Recebemos seus dados. Se quiser adiantar a conversa, fale com a gente pelo WhatsApp.</p>
+            <h4 data-contact-success-title>Mensagem enviada</h4>
+            <p data-contact-success-text>Recebemos seus dados. Se quiser adiantar a conversa, fale com a gente pelo WhatsApp.</p>
             <div class="mt-form-success__actions">
               <a class="mt-btn mt-btn--wa mt-btn--sm" data-wa-link href="#" target="_blank" rel="noopener">
                 ${MT.icon('whatsapp')} WhatsApp
@@ -361,6 +361,7 @@
       _replyto: p.email,
       _template: 'table',
       _captcha: 'false',
+      _url: window.location.href,
       _honey: p.honey,
       Perfil: p.perfil,
       Nome: p.nome,
@@ -390,18 +391,28 @@
     }
   }
 
-  function showContactSuccess(p) {
+  function showContactSuccess(p, { emailSent = true } = {}) {
     const modal = $('[data-contact-modal]');
     const form = $('[data-contact-form]', modal);
     const success = $('[data-contact-success]', modal);
     const wa = $('[data-wa-link]', modal);
     const mail = $('[data-mail-link]', modal);
+    const title = $('[data-contact-success-title]', modal);
+    const text = $('[data-contact-success-text]', modal);
     if (wa) {
       const number = String(contactInfo().whatsapp || '').replace(/\D/g, '');
       wa.href = buildWhatsAppLink(p);
       wa.hidden = number.length < 10;
     }
     if (mail) mail.href = buildMailtoLink(p);
+    if (title) {
+      title.textContent = emailSent ? 'Mensagem enviada' : 'Mensagem pronta';
+    }
+    if (text) {
+      text.textContent = emailSent
+        ? 'Recebemos seus dados. Se quiser adiantar a conversa, fale com a gente pelo WhatsApp.'
+        : 'Não conseguimos enviar por e-mail agora. Toque em WhatsApp para enviar sua mensagem já preenchida ou use o e-mail abaixo.';
+    }
     form.style.display = 'none';
     success.classList.add('is-visible');
   }
@@ -472,16 +483,9 @@
         await sendContact(payload);
         showContactSuccess(payload);
       } catch (error) {
-        showContactError(
-          error && error.code === 'activation'
-            ? 'O formulário está em ativação. Fale direto pelo WhatsApp ou e-mail abaixo.'
-            : 'Não foi possível enviar agora. Tente novamente ou fale direto pelo WhatsApp ou e-mail abaixo.',
-          modal
-        );
-        if (submit) {
-          submit.disabled = false;
-          submit.textContent = 'Enviar mensagem';
-        }
+        /* Nunca deixa o visitante sem saída: mostra a mensagem já pronta e
+           oferece WhatsApp/e-mail diretos, mesmo se o envio por e-mail falhar. */
+        showContactSuccess(payload, { emailSent: false });
       }
     });
 
